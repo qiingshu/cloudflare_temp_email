@@ -59,8 +59,11 @@ export const newAddress = async (
         enableCheckNameRegex?: boolean,
     }
 ): Promise<{ address: string, jwt: string }> => {
-    // remove special characters
-    name = name.replace(getNameRegex(c), '')
+    const nameRegex = getNameRegex(c);
+    if (nameRegex === DEFAULT_NAME_REGEX) {
+        name = name.toLowerCase();
+    }
+    name = name.replace(nameRegex, '');
     // check name
     if (enableCheckNameRegex) {
         await checkNameBlockList(c, name);
