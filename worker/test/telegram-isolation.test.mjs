@@ -17,7 +17,17 @@ const bundle = await build({
     b.onResolve({filter:/^\.\//},args=>args.importer.endsWith('/admin_api/index.ts') ? {path:args.path,namespace:'unrelated-admin'} : null);
     b.onLoad({filter:/.*/,namespace:'unrelated-admin'},()=>({contents:`const unused=()=>{throw Error('unrelated admin endpoint')}; export default new Proxy({}, {get:()=>unused}); export const sendMailbyAdmin=unused;` }));
     b.onResolve({filter:/^telegraf(?:\/filters)?$/},args=>({path:args.path,namespace:'telegram-mock'}));
-    b.onLoad({filter:/.*/,namespace:'telegram-mock'},()=>({contents:`export const callbackQuery=()=>{}; export const Markup={inlineKeyboard:()=>({}),button:{webApp:()=>({})}}; export class Telegraf {constructor(){this.telegram={sendMessage:async(id,text)=>globalThis.__sent.push({id,text})};} use(){} command(){} on(){}}` }));
+    b.onLoad({filter:/.*/,namespace:'telegram-mock'},()=>({contents:`
+      export const callbackQuery = () => {};
+      export const Markup = { inlineKeyboard: () => ({}), button: { webApp: () => ({}) } };
+      export class Telegraf {
+        telegram = { sendMessage: async (id, text) => {
+          if (id === globalThis.__failingTelegramChat) throw Error('chat not found');
+          globalThis.__sent.push({ id, text });
+        } };
+        use() {} command() {} on() {}
+      }
+    ` }));
   }}],
 });
 const { Jwt, bindTelegramAddress, unbindTelegramAddress, telegramOwnsCurrentAddress, pruneDeletedTelegramCredential,sendMailToTelegram,CONSTANTS,miniapp,adminApi } =
@@ -75,6 +85,24 @@ test('actual delivery skips stale owner, preserves global delivery, sends curren
   await sendMailToTelegram(c,'a@test.invalid',{rawEmail:'fixture'},101);
   assert.deepEqual(globalThis.__sent.map(m=>m.id),['222']);
   assert.match(globalThis.__sent[0].text,/Subject: test/);
+});
+test('a failed global Telegram notification does not block later recipients', async t => {
+  const { c, data } = fixture();
+  c.env.TELEGRAM_BOT_TOKEN = 'local-only';
+  await bindTelegramAddress(c, '222', await token(8));
+  data.set(CONSTANTS.TG_KV_SETTINGS_KEY, JSON.stringify({
+    enableGlobalMailPush: true,
+    globalMailPushList: ['999', '888'],
+  }));
+  globalThis.__sent = [];
+  globalThis.__failingTelegramChat = '999';
+  t.after(() => { delete globalThis.__failingTelegramChat; });
+  const logError = t.mock.method(console, 'error', () => {});
+
+  await sendMailToTelegram(c, 'a@test.invalid', { rawEmail: 'fixture' }, 101);
+
+  assert.deepEqual(globalThis.__sent.map(message => message.id), ['888', '222']);
+  assert.equal(logError.mock.callCount(), 1);
 });
 test('authenticated Mini App rejects old bind and filters old credentials from its list',async()=>{
   const {c,data}=fixture(); c.env.TELEGRAM_BOT_TOKEN='local-only';
