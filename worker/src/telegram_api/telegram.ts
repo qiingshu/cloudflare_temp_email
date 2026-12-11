@@ -354,13 +354,17 @@ export async function sendMailToTelegram(
         url.searchParams.set("mail_id", mailId);
         miniAppButtons.push(Markup.button.webApp("查看邮件", url.toString()));
     }
+    const sendNotification = async (targetUserId: string) => {
+        const options = { ...Markup.inlineKeyboard([...miniAppButtons]) };
+        try {
+            await bot.telegram.sendMessage(targetUserId, mail, options);
+        } catch {
+            console.error("Failed to send Telegram mail notification");
+        }
+    };
     if (globalPush) {
         for (const pushId of settings.globalMailPushList) {
-            await bot.telegram.sendMessage(pushId, mail, {
-                ...Markup.inlineKeyboard([
-                    ...miniAppButtons,
-                ])
-            });
+            await sendNotification(pushId);
         }
     }
     if (!userId) {
@@ -369,9 +373,5 @@ export async function sendMailToTelegram(
     // A routing hint alone never authorizes disclosure. Failure stays closed
     // for personal delivery; global administrator delivery above is unchanged.
     if (!await telegramOwnsCurrentAddress(c, userId, address)) return;
-    await bot.telegram.sendMessage(userId, mail, {
-        ...Markup.inlineKeyboard([
-            ...miniAppButtons,
-        ])
-    });
+    await sendNotification(userId);
 }
