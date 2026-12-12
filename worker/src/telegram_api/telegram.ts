@@ -213,10 +213,11 @@ export function newTelegramBot(c: Context<HonoCustomType>, token: string): Teleg
         }
         const jwtList = await c.env.KV.get<string[]>(`${CONSTANTS.TG_KV_PREFIX}:${userId}`, 'json') || [];
         const { addressList, addressIdMap } = await jwtListToAddressData(c, jwtList);
+        if (queryAddress) queryAddress = queryAddress.toLowerCase();
         if (!queryAddress && addressList.length > 0) {
             queryAddress = addressList[0];
         }
-        if (!(queryAddress in addressIdMap)) {
+        if (!Object.prototype.hasOwnProperty.call(addressIdMap, queryAddress)) {
             return await ctx.reply(`未绑定此地址 ${queryAddress}`);
         }
         const address_id = addressIdMap[queryAddress];
