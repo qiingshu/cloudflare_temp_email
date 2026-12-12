@@ -1,0 +1,60 @@
+{
+  "worker": [
+    [
+      "async function xQ(e34, t, r) {",
+      "async function xQ(e34, t, r) {\n  const recipient = e34.to.toLowerCase();"
+    ],
+    [
+      "yQ(t, e34.to, i,",
+      "yQ(t, recipient, i,"
+    ],
+    [
+      "bQ(t, i, e34.from, e34.to,",
+      "bQ(t, i, e34.from, recipient,"
+    ],
+    [
+      ".bind(e34.from, e34.to, i.rawEmail, o)",
+      ".bind(e34.from, recipient, i.rawEmail, o)"
+    ],
+    [
+      "await _P({ env: t }, e34.to, i, storedMailId);",
+      "await _P({ env: t }, recipient, i, storedMailId);"
+    ],
+    [
+      "await lH({ env: t }, e34.to, i, storedMailId);",
+      "await lH({ env: t }, recipient, i, storedMailId);"
+    ],
+    [
+      "from: e34.from, to: e34.to, rawEmail: n",
+      "from: e34.from, to: recipient, rawEmail: n"
+    ],
+    [
+      "enabled = 1\").bind(e34.to).first()",
+      "enabled = 1\").bind(e34.to.toLowerCase()).first()"
+    ],
+    [
+      "new o(e34.to, e34.from, i.asRaw())",
+      "new o(e34.to.toLowerCase(), e34.from, i.asRaw())"
+    ],
+    [
+      "let { address: t, limit: r, offset: n, keyword: i } = e34.req.query();",
+      "let { address: t, limit: r, offset: n, keyword: i } = e34.req.query();\n  if (t) t = t.toLowerCase();"
+    ],
+    [
+      "if (!a && E.length > 0 && (a = E[0]), !(a in w))",
+      "if (a) a = a.toLowerCase();\n    if (!a && E.length > 0 && (a = E[0]), !Object.hasOwn(w, a))"
+    ]
+  ],
+  "index": [
+    [
+      "  Rj = async (e, t) => {",
+      "  let openSettingsRequest;\n  Rj = (e, t) => {\n    if (!openSettingsRequest) {\n      openSettingsRequest = readOpenSettings(e, t).finally(() => { openSettingsRequest = undefined; });\n    }\n    return openSettingsRequest;\n  };\n  const readOpenSettings = async (e, t) => {"
+    ]
+  ],
+  "admin": [
+    [
+      "          N(\"div\", {class:\"email-admin-actions\"}, [",
+      "          !h.value && N(\"div\", {class:\"email-admin-actions\"}, ["
+    ]
+  ]
+}
