@@ -5,7 +5,7 @@ export default {
     getMails: async (c: Context<HonoCustomType>) => {
         const { address, limit, offset, keyword } = c.req.query();
         const addressQuery = address ? `address = ?` : "";
-        const addressParams = address ? [address] : [];
+        const addressParams = address ? [address.toLowerCase()] : [];
         const keywordQuery = keyword ? `raw like ?` : "";
         const keywordParams = keyword ? [`%${keyword}%`] : [];
         const filterQuerys = [addressQuery, keywordQuery].filter((item) => item).join(" and ");
