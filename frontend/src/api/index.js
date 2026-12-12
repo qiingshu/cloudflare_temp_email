@@ -54,7 +54,16 @@ const apiFetch = async (path, options = {}) => {
     }
 }
 
-const getOpenSettings = async (message, notification) => {
+let openSettingsRequest;
+const getOpenSettings = (message, notification) => {
+    if (!openSettingsRequest) {
+        openSettingsRequest = readOpenSettings(message, notification).finally(() => {
+            openSettingsRequest = undefined;
+        });
+    }
+    return openSettingsRequest;
+};
+const readOpenSettings = async (message, notification) => {
     try {
         const res = await api.fetch("/open_api/settings");
         const domainLabels = res["domainLabels"] || [];

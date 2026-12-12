@@ -8,7 +8,7 @@ export const auto_reply = async (message: ForwardableEmailMessage, env: Bindings
         try {
             const results = await env.DB.prepare(
                 `SELECT * FROM auto_reply_mails where address = ? and enabled = 1`
-            ).bind(message.to).first<Record<string, string>>();
+            ).bind(message.to.toLowerCase()).first<Record<string, string>>();
             if (results && results.source_prefix && message.from.startsWith(results.source_prefix)) {
                 const msg = createMimeMessage();
                 msg.setHeader("In-Reply-To", message_id);
@@ -24,7 +24,7 @@ export const auto_reply = async (message: ForwardableEmailMessage, env: Bindings
                 });
                 const { EmailMessage } = await import('cloudflare:email');
                 const replyMessage = new EmailMessage(
-                    message.to,
+                    message.to.toLowerCase(),
                     message.from,
                     msg.asRaw()
                 );
