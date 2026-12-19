@@ -8,6 +8,18 @@ import { CONSTANTS } from "../constants";
 import { GeoData, UserInfo, UserSettings } from "../models";
 import { sendMail } from "../mails_api/send_mail_api";
 
+function equalLoginHash(stored: unknown, supplied: string) {
+    if (typeof stored !== "string" || stored.length !== supplied.length) return false;
+    // Compare exact UTF-16 code units without Unicode normalization.
+    const left = new Uint16Array(stored.length);
+    const right = new Uint16Array(supplied.length);
+    for (let i = 0; i < stored.length; i++) {
+        left[i] = stored.charCodeAt(i);
+        right[i] = supplied.charCodeAt(i);
+    }
+    return crypto.subtle.timingSafeEqual(left, right);
+}
+
 export default {
     verifyCode: async (c: Context<HonoCustomType>) => {
         const { email, cf_token } = await c.req.json();
@@ -157,7 +169,7 @@ export default {
         const { email, password } = await c.req.json();
         const lang = c.get("lang") || c.env.DEFAULT_LANG;
         const msgs = i18n.getMessages(lang);
-        if (!email || !password) return c.text(msgs.InvalidEmailOrPasswordMsg, 400);
+        if (!email || typeof password !== "string" || !password) return c.text(msgs.InvalidEmailOrPasswordMsg, 400);
         const { id: user_id, password: dbPassword } = await c.env.DB.prepare(
             `SELECT id, password FROM users where user_email = ?`
         ).bind(email).first() || {};
@@ -165,7 +177,7 @@ export default {
             return c.text(msgs.UserNotFoundMsg, 400)
         }
         // TODO: need check password use random salt
-        if (dbPassword != password) {
+        if (!equalLoginHash(dbPassword, password)) {
             return c.text(msgs.InvalidEmailOrPasswordMsg, 400)
         }
         // create jwt

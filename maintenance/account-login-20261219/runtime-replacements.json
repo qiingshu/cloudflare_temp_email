@@ -1,0 +1,18 @@
+{
+  "baseline": "72a4987f-409c-42ba-acc6-072f4989e3d4",
+  "candidate": "13385d71-f52b-4307-bb80-f7ab828a1bb3",
+  "module": "index.js",
+  "sha256Before": "516fc463850b76bb54e3507b706714a9fd8d01afbc94072c393c9f461f2245a0",
+  "sha256After": "06ccb89511c452eeb0de134573ce224c51514a85da5ef66179b9f95ccfacb2d1",
+  "apply": "Only on exact baseline. Replace each literal once. Roll back by restoring the baseline version at 100%.",
+  "worker": [
+    [
+      "if (!t || !r) return e34.text(i.InvalidEmailOrPasswordMsg, 400);\n  let { id: o, password: a }",
+      "if (!t || typeof r !== \"string\" || !r) return e34.text(i.InvalidEmailOrPasswordMsg, 400);\n  let { id: o, password: a }"
+    ],
+    [
+      "if (a != r) return e34.text(i.InvalidEmailOrPasswordMsg, 400);",
+      "function equalLoginHash(stored, supplied) {\n    if (typeof stored !== \"string\" || stored.length !== supplied.length) return false;\n    // Compare exact UTF-16 code units without Unicode normalization.\n    const left = new Uint16Array(stored.length);\n    const right = new Uint16Array(supplied.length);\n    for (let i = 0; i < stored.length; i++) {\n        left[i] = stored.charCodeAt(i);\n        right[i] = supplied.charCodeAt(i);\n    }\n    return crypto.subtle.timingSafeEqual(left, right);\n}\n  if (!equalLoginHash(a, r)) return e34.text(i.InvalidEmailOrPasswordMsg, 400);"
+    ]
+  ]
+}
