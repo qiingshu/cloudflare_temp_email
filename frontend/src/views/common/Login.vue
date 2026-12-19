@@ -49,12 +49,13 @@ const emailDomain = ref("")
 const cfToken = ref("")
 
 const login = async () => {
-    if (!credential.value) {
+    const trimmedCredential = credential.value.trim();
+    if (!trimmedCredential) {
         message.error(t('credentialInput'));
         return;
     }
     try {
-        jwt.value = credential.value;
+        jwt.value = trimmedCredential;
         await api.getSettings();
         try {
             await props.bindUserAddress();
