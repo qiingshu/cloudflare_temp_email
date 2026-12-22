@@ -47,6 +47,8 @@ const credential = ref('')
 const emailName = ref("")
 const emailDomain = ref("")
 const cfToken = ref("")
+const createReset = ref(0)
+const awaitingToken = computed(() => !!openSettings.value.cfTurnstileSiteKey && !cfToken.value)
 
 const login = async () => {
     const trimmedCredential = credential.value.trim();
@@ -147,12 +149,23 @@ const generateName = async () => {
 };
 
 const newEmail = async () => {
+    if (awaitingToken.value || loading.value) return;
+    let res;
     try {
-        const res = await props.newAddressPath(
+        res = await props.newAddressPath(
             emailName.value,
             emailDomain.value,
             cfToken.value
         );
+    } catch (error) {
+        if (openSettings.value.cfTurnstileSiteKey) {
+            cfToken.value = "";
+            createReset.value++;
+        }
+        message.error(error.message || "error");
+        return;
+    }
+    try {
         jwt.value = res["jwt"];
         await api.getSettings();
         await router.push(getRouterPathWithLang("/", locale.value));
@@ -258,8 +271,8 @@ onMounted(async () => {
                             <n-select v-model:value="emailDomain" :consistent-menu-width="false"
                                 :options="domainsOptions" />
                         </n-input-group>
-                        <Turnstile v-model:value="cfToken" />
-                        <n-button type="primary" block secondary strong @click="newEmail" :loading="loading">
+                        <Turnstile v-if="openSettings.cfTurnstileSiteKey" :key="createReset" v-model:value="cfToken" />
+                        <n-button type="primary" block secondary strong @click="newEmail" :loading="loading" :disabled="awaitingToken">
                             <template #icon>
                                 <n-icon :component="NewLabelOutlined" />
                             </template>
