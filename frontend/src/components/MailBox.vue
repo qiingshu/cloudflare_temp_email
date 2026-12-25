@@ -3,6 +3,7 @@ import { sanitizeMailHtml } from '../utils/mail-html.mjs';
 import { watch, onMounted, ref, onBeforeUnmount } from "vue";
 import { useMessage } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
+import { UnauthorizedError } from '../api'
 import { useGlobalState } from '../store'
 import { CloudDownloadRound, ReplyFilled, ForwardFilled } from '@vicons/material'
 import { useIsMobile } from '../utils/composables'
@@ -119,17 +120,19 @@ const { t } = useI18n({
   }
 });
 
-const setupAutoRefresh = async (autoRefresh) => {
+// Authentication pauses this inbox only. Never overwrite the saved preference.
+const refreshPaused = ref(false)
+const setupAutoRefresh = (enabled) => {
   // auto refresh every configAutoRefreshInterval seconds
   autoRefreshInterval.value = configAutoRefreshInterval.value;
-  if (autoRefresh) {
+  if (enabled) {
     clearInterval(timer.value);
     timer.value = setInterval(async () => {
-      if (loading.value) return;
+      if (loading.value || refreshPaused.value || !autoRefresh.value) return;
       autoRefreshInterval.value--;
       if (autoRefreshInterval.value <= 0) {
         autoRefreshInterval.value = configAutoRefreshInterval.value;
-        await backFirstPageAndRefresh();
+        await backFirstPageAndRefresh(false);
       }
     }, 1000)
   } else {
@@ -138,9 +141,7 @@ const setupAutoRefresh = async (autoRefresh) => {
   }
 }
 
-watch(autoRefresh, async (autoRefresh, old) => {
-  setupAutoRefresh(autoRefresh)
-}, { immediate: true })
+watch(() => autoRefresh.value && !refreshPaused.value, setupAutoRefresh, { immediate: true })
 
 let loadedPage = { page: page.value, pageSize: pageSize.value }
 let requestedPage = null
@@ -149,7 +150,7 @@ watch([page, pageSize], async ([page, pageSize]) => {
   if (loadedPage.page !== page || loadedPage.pageSize !== pageSize) await refresh()
 })
 
-const refresh = async () => {
+const refresh = async (manual = false) => {
   const pagination = { page: page.value, pageSize: pageSize.value }
   requestedPage = pagination
   loading.value = true
@@ -162,6 +163,7 @@ const refresh = async () => {
       return await processItem(item)
     }))
     if (requestedPage !== pagination) return false
+    if (manual) refreshPaused.value = false
     data.value = mails
     loadedPage = pagination
     count.value = totalCount
@@ -169,6 +171,7 @@ const refresh = async () => {
     return true
   } catch (error) {
     if (requestedPage !== pagination) return false
+    if (error instanceof UnauthorizedError) refreshPaused.value = true
     message.error(error.message || "error")
     console.error(error)
     if (page.value === pagination.page && pageSize.value === pagination.pageSize) {
@@ -184,9 +187,9 @@ const refresh = async () => {
   }
 };
 
-const backFirstPageAndRefresh = async () => {
+const backFirstPageAndRefresh = async (manual) => {
   page.value = 1;
-  await refresh();
+  await refresh(manual);
 }
 
 const clickRow = async (row) => {
@@ -386,13 +389,13 @@ onBeforeUnmount(() => {
             show-size-picker />
           <n-switch v-model:value="autoRefresh" :round="false">
             <template #checked>
-              {{ t('refreshAfter', { msg: autoRefreshInterval }) }}
+              {{ refreshPaused ? '⏸ ' + t('autoRefresh') : t('refreshAfter', { msg: autoRefreshInterval }) }}
             </template>
             <template #unchecked>
               {{ t('autoRefresh') }}
             </template>
           </n-switch>
-          <n-button @click="backFirstPageAndRefresh" type="primary" tertiary>
+          <n-button @click="backFirstPageAndRefresh(true)" type="primary" tertiary>
             {{ t('refresh') }}
           </n-button>
         </n-space>
@@ -500,13 +503,13 @@ onBeforeUnmount(() => {
         </div>
         <n-switch v-model:value="autoRefresh" size="small" :round="false">
           <template #checked>
-            {{ t('refreshAfter', { msg: autoRefreshInterval }) }}
+            {{ refreshPaused ? '⏸ ' + t('autoRefresh') : t('refreshAfter', { msg: autoRefreshInterval }) }}
           </template>
           <template #unchecked>
             {{ t('autoRefresh') }}
           </template>
         </n-switch>
-        <n-button @click="backFirstPageAndRefresh" tertiary size="small" type="primary">
+        <n-button @click="backFirstPageAndRefresh(true)" tertiary size="small" type="primary">
           {{ t('refresh') }}
         </n-button>
       </n-space>
