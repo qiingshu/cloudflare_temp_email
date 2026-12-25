@@ -14,7 +14,7 @@ function setup(kind){
  const props={fetchMailData:(...a)=>fetcher(...a),deleteMail:(...a)=>deleter(...a)};
  let code;
  if(kind==='source'){
-  code=src.slice(src.indexOf('let loadedPage'),src.indexOf('const backFirstPageAndRefresh'))+src.slice(src.indexOf('const multiActionDeleteMail'),src.indexOf('const multiActionDownload',src.indexOf('const multiActionDeleteMail')))+'return {refresh,remove:multiActionDeleteMail}';
+  code='const refreshPaused={value:false}; class UnauthorizedError extends Error {}\n'+src.slice(src.indexOf('let loadedPage'),src.indexOf('const backFirstPageAndRefresh'))+src.slice(src.indexOf('const multiActionDeleteMail'),src.indexOf('const multiActionDownload',src.indexOf('const multiActionDeleteMail')))+'return {refresh,remove:multiActionDeleteMail}';
  }else{
   code=runtime.refresh+'};\nconst remove=async()=>{'+runtime.delete+'};\nwatch([y,C],async([a,b])=>{if(requestedPage?.page===a&&requestedPage.pageSize===b)return;if(loadedPage.page!==a||loadedPage.pageSize!==b)await Q()}); return {refresh:Q,remove};';
  }
