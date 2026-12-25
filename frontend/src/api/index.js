@@ -17,6 +17,8 @@ const instance = axios.create({
     validateStatus: (status) => status >= 200 && status <= 500
 });
 
+export class UnauthorizedError extends Error {}
+
 const apiFetch = async (path, options = {}) => {
     loading.value = true;
     try {
@@ -40,7 +42,9 @@ const apiFetch = async (path, options = {}) => {
             showAuth.value = true;
         }
         if (response.status >= 300) {
-            throw new Error(`[${response.status}]: ${response.data}` || "error");
+            const message = `[${response.status}]: ${response.data}`;
+            if (response.status === 401 && !response.data?.code) throw new UnauthorizedError(message);
+            throw new Error(message);
         }
         const data = response.data;
         return data;
