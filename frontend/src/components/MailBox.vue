@@ -128,7 +128,7 @@ const setupAutoRefresh = (enabled) => {
   if (enabled) {
     clearInterval(timer.value);
     timer.value = setInterval(async () => {
-      if (loading.value || refreshPaused.value || !autoRefresh.value) return;
+      if (requestedPage || loading.value || refreshPaused.value || !autoRefresh.value) return;
       autoRefreshInterval.value--;
       if (autoRefreshInterval.value <= 0) {
         autoRefreshInterval.value = configAutoRefreshInterval.value;
@@ -147,7 +147,15 @@ let loadedPage = { page: page.value, pageSize: pageSize.value }
 let requestedPage = null
 watch([page, pageSize], async ([page, pageSize]) => {
   if (requestedPage?.page === page && requestedPage.pageSize === pageSize) return
-  if (loadedPage.page !== page || loadedPage.pageSize !== pageSize) await refresh()
+  if (loadedPage.page === page && loadedPage.pageSize === pageSize) {
+    // Returning to the displayed page supersedes any pending navigation.
+    if (requestedPage) {
+      requestedPage = null
+      loading.value = false
+    }
+    return
+  }
+  await refresh()
 })
 
 const refresh = async (manual = false) => {

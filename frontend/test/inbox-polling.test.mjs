@@ -31,7 +31,7 @@ function inbox(t, enabled = true) {
     box.slice(box.indexOf('const autoRefreshInterval'), box.indexOf('const showAttachments')),
     'const curMail = ref(null)',
     box.slice(box.indexOf('const refreshPaused'), box.indexOf('const clickRow')),
-    '({ refresh, manual: () => backFirstPageAndRefresh(true), data, curMail, refreshPaused })'
+    '({ page, pageSize, refresh, manual: () => backFirstPageAndRefresh(true), data, curMail, refreshPaused })'
   ].join(';\n')
   const view = scope.run(() => runInNewContext(program, state))
   t.after(() => scope.stop())
@@ -110,4 +110,26 @@ test('late 401 cannot pause a newer successful request', async t => {
   await x.tick(2)
   assert.equal(x.calls(), 3)
   assert.equal(x.timers.size, 1)
+})
+
+for (const status of [200, 401]) test('return to loaded page discards late ' + status, async t => {
+  const x = inbox(t)
+  x.reply({ status: 200, data: { results: [{ id: 1 }], count: 41 } })
+  await x.refresh()
+  let resolve
+  x.reply(new Promise(done => { resolve = done }))
+  x.page.value = 2
+  await nextTick()
+  assert.equal(x.calls(), 2)
+  x.page.value = 1
+  await nextTick()
+  assert.equal(x.state.loading.value, false)
+  resolve(status === 401 ? unauthorized :
+    { status, data: { results: [{ id: 21 }], count: 41 } })
+  await new Promise(done => setImmediate(done))
+  assert.equal(x.page.value, 1)
+  assert.equal(x.data.value[0].id, 1)
+  assert.equal(x.refreshPaused.value, false)
+  assert.equal(x.timers.size, 1)
+  assert.equal(x.calls(), 2)
 })
