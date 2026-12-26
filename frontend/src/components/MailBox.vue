@@ -1,6 +1,6 @@
 <script setup>
 import { sanitizeMailHtml } from '../utils/mail-html.mjs';
-import { watch, onMounted, ref, onBeforeUnmount } from "vue";
+import { watch, onMounted, ref, computed, onBeforeUnmount } from "vue";
 import { useMessage } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { UnauthorizedError } from '../api'
@@ -67,7 +67,12 @@ const pageSize = ref(20)
 const showAttachments = ref(false)
 const curAttachments = ref([])
 const curMail = ref(null);
-const showTextMail = ref(preferShowTextMail.value)
+const textMode = ref(preferShowTextMail.value)
+const showTextMail = computed({
+  get: () => curMail.value?.bodyFormat === 'text' ? true
+    : curMail.value?.bodyFormat === 'html' ? false : textMode.value,
+  set: value => { textMode.value = value }
+})
 
 const multiActionMode = ref(false)
 const showMultiActionDownload = ref(false)
@@ -487,7 +492,7 @@ onBeforeUnmount(() => {
                 </template>
                 {{ t('forwardMail') }}
               </n-button>
-              <n-button size="small" tertiary type="info" @click="showTextMail = !showTextMail">
+              <n-button v-if="curMail.bodyFormat === 'both'" size="small" tertiary type="info" @click="showTextMail = !showTextMail">
                 {{ showTextMail ? t('showHtmlMail') : t('showTextMail') }}
               </n-button>
             </n-space>
@@ -587,7 +592,7 @@ onBeforeUnmount(() => {
                 </template>
                 {{ t('forwardMail') }}
               </n-button>
-              <n-button size="small" tertiary type="info" @click="showTextMail = !showTextMail">
+              <n-button v-if="curMail.bodyFormat === 'both'" size="small" tertiary type="info" @click="showTextMail = !showTextMail">
                 {{ showTextMail ? t('showHtmlMail') : t('showTextMail') }}
               </n-button>
             </n-space>

@@ -16,6 +16,7 @@ export async function processItem(item) {
         item.subject = parsedEmail.subject || '';
         item.message = parsedEmail.body_html || mailTextHtml(parsedEmail.text || '');
         item.text = parsedEmail.text || '';
+        item.bodyFormat = parsedEmail.bodyFormat;
         item.attachments = parsedEmail.attachments?.map((a_item) => {
             const blob = new Blob(
                 [a_item.content],
@@ -51,6 +52,7 @@ export async function processItem(item) {
         item.subject = parsedEmail.subject || 'No Subject';
         item.message = parsedEmail.html || mailTextHtml(parsedEmail.text || item.raw);
         item.text = parsedEmail.text || '';
+        item.bodyFormat = parsedEmail.html ? (parsedEmail.text ? 'both' : 'html') : 'text';
         item.attachments = parsedEmail.attachments?.map((a_item) => {
             const blob = new Blob(
                 [a_item.content],
@@ -73,6 +75,8 @@ export async function processItem(item) {
         console.error(error);
         item.subject = 'No Subject';
         item.message = mailTextHtml(item.raw);
+        item.text = item.raw;
+        item.bodyFormat = 'text';
     }
     item.iframeMessage = await mailIframeHtml(item.message, item.attachments);
     return item;

@@ -1,0 +1,137 @@
+--- index-auth-20261109-telegram-9c6f08af-inbox-20261115-loginnotice20261115.js
++++ index-auth-20261109-telegram-9c6f08af-inbox-20261115-loginnotice20261115-dark20261201.js
+@@ -1,7 +1,7 @@
+ import {sanitizeMailHtml, mailTextHtml, mailIframeHtml} from './mail-html-telegram-9c6f08af.mjs';
+ import { authSecurity } from "./email-auth-20261109-telegram-9c6f08af.mjs";
+ let EmailChallenge;
+-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/SendMail-TU-TLMj_-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115.js","assets/index.esm-x8fQMJsI-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115.js","assets/index-BHtaHxM4.css","assets/SendMail-RDnFq-uT.css","assets/Admin-auth-20261109-telegram-9c6f08af-inbox-20261115-loginnotice20261115.js","assets/Admin-C_JBn6KL.css","assets/Mail-gWf0Bcc3-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115.js","assets/Mail-ZAkRaohU.css"])))=>i.map(i=>d[i]);
++const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/SendMail-TU-TLMj_-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115-dark20261201.js","assets/index.esm-x8fQMJsI-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115-dark20261201.js","assets/index-BHtaHxM4.css","assets/SendMail-RDnFq-uT.css","assets/Admin-auth-20261109-telegram-9c6f08af-inbox-20261115-loginnotice20261115-dark20261201.js","assets/Admin-C_JBn6KL.css","assets/Mail-gWf0Bcc3-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115-dark20261201.js","assets/Mail-ZAkRaohU.css"])))=>i.map(i=>d[i]);
+ var __defProp = Object.defineProperty;
+ var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
+@@ -7732,7 +7732,7 @@
+   }
+   let sd;
+   function qA() {
+-    return sd === void 0 && (sd = navigator.userAgent.includes("Node.js") || navigator.userAgent.includes("jsdom")), sd;
++    return sd === void 0 && (sd = navigator.userAgent.includes("Node-dark20261201.js") || navigator.userAgent.includes("jsdom")), sd;
+   }
+   const O1 = /* @__PURE__ */ new WeakSet();
+   function KA(e) {
+@@ -52768,7 +52768,7 @@
+     e.originalSource = e.source;
+     try {
+       const { parse_message: t } = await za(async () => {
+-        const { parse_message: n } = await import("./mail_parser_wasm-DCfoRg1W-telegram-9c6f08af.js").then(async (m) => {
++        const { parse_message: n } = await import("./parser-0.2.4-dark20261201.js").then(async (m) => {
+           await m.__tla;
+           return m;
+         });
+@@ -52776,7 +52776,7 @@
+           parse_message: n
+         };
+       }, []), r = t(e.raw);
+-      e.source = r.sender || e.source, e.subject = r.subject || "", e.message = r.body_html || mailTextHtml(r.text || ""), e.text = r.text || "", e.attachments = ((_a2 = r.attachments) == null ? void 0 : _a2.map((n) => {
++      e.source = r.sender || e.source, e.subject = r.subject || "", e.message = r.body_html || mailTextHtml(r.text || ""), e.text = r.text || "", e.bodyFormat = r.bodyFormat, e.attachments = ((_a2 = r.attachments) == null ? void 0 : _a2.map((n) => {
+         var _a3;
+         const o = new Blob([
+           n.content
+@@ -52797,7 +52797,7 @@
+     if (e.subject && e.subject.length > 0 && e.message && e.message.length > 0) { e.iframeMessage = await mailIframeHtml(e.message, e.attachments); return e; }
+     try {
+       const t = await Dc.parse(e.raw);
+-      e.source = t.from.address || e.source, t.from.address && t.from.name && (e.source = `${t.from.name} <${t.from.address}>`), e.subject = t.subject || "No Subject", e.message = t.html || mailTextHtml(t.text || e.raw), e.text = t.text || "", e.attachments = ((_b2 = t.attachments) == null ? void 0 : _b2.map((r) => {
++      e.source = t.from.address || e.source, t.from.address && t.from.name && (e.source = `${t.from.name} <${t.from.address}>`), e.subject = t.subject || "No Subject", e.message = t.html || mailTextHtml(t.text || e.raw), e.text = t.text || "", e.bodyFormat = t.html ? (t.text ? "both" : "html") : "text", e.attachments = ((_b2 = t.attachments) == null ? void 0 : _b2.map((r) => {
+         var _a3;
+         const n = new Blob([
+           r.content
+@@ -52813,7 +52813,7 @@
+         };
+       })) || [];
+     } catch (t) {
+-      console.log("Error parsing email with PostalMime"), console.error(t), e.subject = "No Subject", e.message = mailTextHtml(e.raw);
++      console.log("Error parsing email with PostalMime"), console.error(t), e.subject = "No Subject", e.message = mailTextHtml(e.raw), e.text = e.raw, e.bodyFormat = "text";
+     }
+     e.iframeMessage = await mailIframeHtml(e.message, e.attachments);
+     return e;
+@@ -52975,7 +52975,7 @@
+       }
+     },
+     setup(e) {
+-      const t = kr(), r = ms(), n = e, { isDark: o, mailboxSplitSize: i, indexTab: a, loading: l, useUTCDate: s, autoRefresh: c, configAutoRefreshInterval: u, useIframeShowMail: d, sendMailModel: f, preferShowTextMail: m } = er(), h = F(u.value), p = F([]), b = F(null), v = F(0), y = F(1), C = F(20), x = F(false), _ = F([]), S = F(null), w = F(m.value), A = F(false), R = F(false), E = F(false), L = F({}), P = F({
++      const t = kr(), r = ms(), n = e, { isDark: o, mailboxSplitSize: i, indexTab: a, loading: l, useUTCDate: s, autoRefresh: c, configAutoRefreshInterval: u, useIframeShowMail: d, sendMailModel: f, preferShowTextMail: m } = er(), h = F(u.value), p = F([]), b = F(null), v = F(0), y = F(1), C = F(20), x = F(false), _ = F([]), S = F(null), textMode = F(m.value), w = {get value() {return S.value?.bodyFormat === "text" ? true : S.value?.bodyFormat === "html" ? false : textMode.value}, set value(value) {textMode.value = value}}, A = F(false), R = F(false), E = F(false), L = F({}), P = F({
+         percentage: 0,
+         tip: "0/0"
+       }), { t: T } = Kt({
+@@ -53156,7 +53156,7 @@
+             t.error(T("pleaseSelectMail"));
+             return;
+           }
+-          const I = (await za(() => import("./jszip.min-BtxgDIeB-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115.js").then((oe) => oe.j), [])).default, K = new I();
++          const I = (await za(() => import("./jszip.min-BtxgDIeB-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115-dark20261201.js").then((oe) => oe.j), [])).default, K = new I();
+           for (const oe of se) K.file(`${oe.id}.eml`, oe.raw);
+           L.value = {
+             url: URL.createObjectURL(await K.generateAsync({
+@@ -53444,7 +53444,7 @@
+                               ]),
+                               _: 1
+                             })) : it("", true),
+-                            O(I, {
++                            (S.value.bodyFormat === "both" ? O(I, {
+                               size: "small",
+                               tertiary: "",
+                               type: "info",
+@@ -53454,7 +53454,7 @@
+                                 Ae(Ce(w.value ? U(T)("showHtmlMail") : U(T)("showTextMail")), 1)
+                               ]),
+                               _: 1
+-                            })
++                            }) : it("", true))
+                           ]),
+                           _: 1
+                         }),
+@@ -53873,7 +53873,7 @@
+                           ]),
+                           _: 1
+                         })) : it("", true),
+-                        O(I, {
++                        (S.value.bodyFormat === "both" ? O(I, {
+                           size: "small",
+                           tertiary: "",
+                           type: "info",
+@@ -53883,7 +53883,7 @@
+                             Ae(Ce(w.value ? U(T)("showHtmlMail") : U(T)("showTextMail")), 1)
+                           ]),
+                           _: 1
+-                        })
++                        }) : it("", true))
+                       ]),
+                       _: 1
+                     }),
+@@ -55913,7 +55913,7 @@
+   kU = {
+     __name: "Index",
+     setup(e) {
+-      const { loading: t, settings: r, openSettings: n, indexTab: o, globalTabplacement: i } = er(), a = kr(), l = Lp(), s = R_(() => (t.value = true, za(() => import("./SendMail-TU-TLMj_-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115.js"), __vite__mapDeps([0,1,2,3])).finally(() => t.value = false))), { t: c } = Kt({
++      const { loading: t, settings: r, openSettings: n, indexTab: o, globalTabplacement: i } = er(), a = kr(), l = Lp(), s = R_(() => (t.value = true, za(() => import("./SendMail-TU-TLMj_-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115-dark20261201.js"), __vite__mapDeps([0,1,2,3])).finally(() => t.value = false))), { t: c } = Kt({
+         messages: {
+           en: {
+             mailbox: "Mail Box",
+@@ -57542,7 +57542,7 @@
+       {
+         path: "/admin",
+         alias: "/:lang/admin",
+-        component: () => za(() => import("./Admin-auth-20261109-telegram-9c6f08af-inbox-20261115-loginnotice20261115.js").then(async (m) => {
++        component: () => za(() => import("./Admin-auth-20261109-telegram-9c6f08af-inbox-20261115-loginnotice20261115-dark20261201.js").then(async (m) => {
+           await m.__tla;
+           return m;
+         }), __vite__mapDeps([4,5]))
+@@ -57550,7 +57550,7 @@
+       {
+         path: "/telegram_mail",
+         alias: "/:lang/telegram_mail",
+-        component: () => za(() => import("./Mail-gWf0Bcc3-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115.js"), __vite__mapDeps([6,7]))
++        component: () => za(() => import("./Mail-gWf0Bcc3-mailnav20261030-telegram-9c6f08af-inbox-20261115-loginnotice20261115-dark20261201.js"), __vite__mapDeps([6,7]))
+       },
+       {
+         name: "not-found",
