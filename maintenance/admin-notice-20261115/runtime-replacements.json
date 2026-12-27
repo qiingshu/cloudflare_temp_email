@@ -1,7 +1,7 @@
 [
   [
     "admin@internal",
-    "admin@imqing.cc",
+    "user1@example.invalid",
     3
   ],
   [
@@ -16,7 +16,7 @@
   ],
   [
     "i.addMessage({ contentType: \"text/plain\", data: n })",
-    "i.addMessage({ contentType: \"text/plain\", data: n + \"\\n\\n此邮件由系统自动生成，请勿直接回复。如需帮助，请联系 hi@imqing.cc。\\nThis is an automated notification. Please do not reply. For help, contact hi@imqing.cc.\" })",
+    "i.addMessage({ contentType: \"text/plain\", data: n + \"\\n\\n此邮件由系统自动生成，请勿直接回复。如需帮助，请联系 user2@example.invalid。\\nThis is an automated notification. Please do not reply. For help, contact user2@example.invalid.\" })",
     1
   ]
 ]
