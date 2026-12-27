@@ -1,9 +1,9 @@
 {
   "status": "production-deployed-accepted-with-explicit-validation-limits",
-  "worker_version": "e924fd72-82b4-42c3-a7e8-95b181b501ee",
-  "worker_deployment": "de5b624a-1b0d-4a04-af2e-128529a7cf1e",
+  "worker_version": "redacted-2bf758b0b4",
+  "worker_deployment": "redacted-5cdad18751",
   "worker_percent": 100,
-  "pages_deployment": "068ae174-2892-4591-80d2-241d20bf9a01",
+  "pages_deployment": "redacted-1d2911d163",
   "preview": "https://8d97202c.email-6c2.pages.dev",
   "rollback": "pr2/release-plan.json",
   "production_writes": "Authorized Telegram webhook/commands initialization; one designated inbound test email id219. No account, role, password, schema or existing mail changed/deleted.",
