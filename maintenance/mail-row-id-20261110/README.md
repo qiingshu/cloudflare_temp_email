@@ -1,10 +1,12 @@
+> 公开归档仅提供测试和生成脚本。runtime/ 需在本地生成并保持私有，SHA256SUMS 只覆盖公开文件。
+
 # 邮件行 ID 增量候选（2026-11-10）
 
 仅供增量复核；未合并、未上传候选、未部署、未修改生产配置或数据。等待 ChatGPT 汇总外部增量审查和用户下达发布指令。
 
 ## 当前线上与仓库
 
-当前 main `1bc122b7d07a61c96f955bf509981795c425d208`。Cloudflare email 的线上 deployment `5d555693-b3d9-4f74-875d-f487083d7d2c`，100% version `6ca47042-7f2b-4da5-9a26-7b9717ce182c`。本次重新 GET 线上完整包，index.js SHA256 `0a109e789a8081f80604c9a30a2ad48d923a30ab6f513027f3ce94499dcbb9c4`，与上一轮已验收产物完全一致。兼容日期2025-05-19、nodejs_compat；脱敏绑定类型和只读 PRAGMA table_info(raw_mails) 结果在 evidence/。没有读取邮件正文或写生产数据库。
+当前 main `1bc122b7d07a61c96f955bf509981795c425d208`。Cloudflare email 的线上 deployment `redacted-ba90879d85`，100% version `redacted-dc6ce8cb53`。本次重新 GET 线上完整包，index.js SHA256 `0a109e789a8081f80604c9a30a2ad48d923a30ab6f513027f3ce94499dcbb9c4`，与上一轮已验收产物完全一致。兼容日期2025-05-19、nodejs_compat；脱敏绑定类型和只读 PRAGMA table_info(raw_mails) 结果在 evidence/。没有读取邮件正文或写生产数据库。
 
 仓库与线上都仍有 address + message_id 反查。当前无 ai_extract 模块、无 raw_mails.metadata 列；不为了移植新上游而增加 AI 或迁移数据库。既有 webhook 邮件元信息和 Telegram 查看链接是本次实际适配路径。上游来源 https://github.com/dreamhunter2333/cloudflare_temp_email/pull/1194 （合并fe3a1062723d6fcda58b77534d5dcc7d365b4332，审查head acaeb6dcc362b47ee29216bb27b52279e503f5fb）。
 
@@ -28,7 +30,7 @@
 
 只有用户明确发布指令后才按既有部署流程上传已审查runtime/candidate.js，保留所有当前绑定、变量、secret、compatibility及路由。Pages无需发布。切换前保留当前version可用性和完整原包；不执行迁移、不重放邮件、不批量更新历史行。
 
-恢复只将email的流量切回版本6ca47042-7f2b-4da5-9a26-7b9717ce182c，保持现有设置和Pages；若版本不可取得，用校验过的原包及当前配置恢复，不能从旧fork重建。回滚不会撤销已发送通知/新邮件；本次未发送真实通知。无需数据库回滚。完整源码、差异、复核输出均附哈希；剩余既有KV传播和并发读改写限制保持原记录。
+恢复只将email的流量切回版本redacted-dc6ce8cb53，保持现有设置和Pages；若版本不可取得，用校验过的原包及当前配置恢复，不能从旧fork重建。回滚不会撤销已发送通知/新邮件；本次未发送真实通知。无需数据库回滚。完整源码、差异、复核输出均附哈希；剩余既有KV传播和并发读改写限制保持原记录。
 
 D1契约依据 https://developers.cloudflare.com/d1/worker-api/prepared-statements/ 。
 
