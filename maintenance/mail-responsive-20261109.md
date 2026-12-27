@@ -1,10 +1,10 @@
-# mail.imqing.cc 屏幕宽度自适应上线记录
+# mail.example.invalid 屏幕宽度自适应上线记录
 
 已正式上线（2026-11-09 北京时间15:01），不是候选暂存。
-- 原 Pages：7d48cff4-1777-482d-bc72-2e7f9d118fb1
+- 原 Pages：redacted-d38b0aefee
 - 预览：https://481eaa6a.email-6c2.pages.dev
-- 正式 Pages：d1fdedfc-5dad-4f5c-a821-860e40ec13dc
-- 保持最新 Worker：3a73ce6e-bd26-4fab-af5a-4455904efe33；本次未改 Worker、数据库、账号或邮件。
+- 正式 Pages：redacted-e57178563b
+- 保持最新 Worker：redacted-61adcfc8dd；本次未改 Worker、数据库、账号或邮件。
 
 ## 接入与具体原因
 
