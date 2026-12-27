@@ -1,5 +1,15 @@
 # 使用 cloudflare 免费服务，搭建临时邮箱
 
+## 定制版维护入口
+
+本分支包含移动端布局、Telegram 绑定与通知、发件箱隔离、建箱失败后刷新 Turnstile，以及收件箱认证失败后的轮询暂停。手动刷新成功后才恢复已启用的轮询，过期分页响应应被忽略。
+
+- 分开核对 `frontend/` 的 Pages 构建与 `worker/` 的 Worker 版本。界面变更验证登录、翻页、刷新和退出；涉及接口时同时验证前后端兼容性并保留配套回滚版本。
+- [维护归档](maintenance/README.md) 记录历史改动。运行包、真实邮箱、转发关系和部署配置应保存在私有环境。归档补丁不得直接发布。
+- 以下部署链接、演示和 CHANGELOG 来自上游。本分支的定制变更以合并记录和维护归档为准。变更入口或配置时同步更新本段。
+
+## 上游项目介绍
+
 <p align="center">
   <a href="https://hellogithub.com/repository/2ccc64bb1ba346b480625f584aa19eb1" target="_blank">
     <img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=2ccc64bb1ba346b480625f584aa19eb1&claim_uid=FxNypXK7UQ9OECT" alt="Featured｜HelloGitHub"/>
