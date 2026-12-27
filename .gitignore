@@ -138,3 +138,7 @@ dist
 wrangler.toml
 .dev.vars
 pnpm-lock.yaml
+
+# Local runtime bundles and private deployment evidence
+/maintenance/**/runtime/
+/maintenance/**/private/
