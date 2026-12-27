@@ -7,9 +7,9 @@
 -    i.setSender({ name: "Admin", addr: "admin@internal" }), i.setRecipient(t), i.setSubject(r), i.addMessage({ contentType: "text/plain", data: n });
 -    let o = Math.random().toString(36).substring(2, 15), { success: a } = await e34.env.DB.prepare("INSERT INTO raw_mails (source, address, raw, message_id) VALUES (?, ?, ?, ?)").bind("admin@internal", t, i.asRaw(), o).run();
 -    return a || console.log(`Failed save message from admin@internal to ${t}`), a;
-+    i.setSender({ name: "Admin", addr: "admin@imqing.cc" }), i.setRecipient(t), i.setSubject(r), i.addMessage({ contentType: "text/plain", data: n + "\n\n此邮件由系统自动生成，请勿直接回复。如需帮助，请联系 hi@imqing.cc。\nThis is an automated notification. Please do not reply. For help, contact hi@imqing.cc." });
-+    let o = Math.random().toString(36).substring(2, 15), { success: a } = await e34.env.DB.prepare("INSERT INTO raw_mails (source, address, raw, message_id) VALUES (?, ?, ?, ?)").bind("admin@imqing.cc", t, i.asRaw(), o).run();
-+    return a || console.log(`Failed save message from admin@imqing.cc to ${t}`), a;
++    i.setSender({ name: "Admin", addr: "user1@example.invalid" }), i.setRecipient(t), i.setSubject(r), i.addMessage({ contentType: "text/plain", data: n + "\n\n此邮件由系统自动生成，请勿直接回复。如需帮助，请联系 user2@example.invalid。\nThis is an automated notification. Please do not reply. For help, contact user2@example.invalid." });
++    let o = Math.random().toString(36).substring(2, 15), { success: a } = await e34.env.DB.prepare("INSERT INTO raw_mails (source, address, raw, message_id) VALUES (?, ?, ?, ?)").bind("user1@example.invalid", t, i.asRaw(), o).run();
++    return a || console.log(`Failed save message from user1@example.invalid to ${t}`), a;
    } catch (i) {
      return console.log("sendAdminInternalMail error", i), false;
    }

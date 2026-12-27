@@ -6,7 +6,7 @@
 
 仅将 mail-parser-wasm 从 0.2.1 固定至 0.2.4，利用其原始 bodyFormat getter，不二次解析 MIME。保留现有 PostalMime 回退与纯文本转义。解析完全失败时明确回退原文文本显示。
 
-生产前端基线：Pages 53de2ef3-c413-4ba1-b6ee-c7325a8b7947，Git 87498aec226b789013f9ca2db6752be5a503e4bf。基于此版本可达资源增量发布，原资源 URL 字节保持一致，新解析器和受影响模块使用新文件名。runtime.patch 记录主模块变化；baseline-sha256.json 记录基线。Worker、D1、KV、密钥、邮件数据不变。
+生产前端基线：Pages redacted-485856c0b0，Git 87498aec226b789013f9ca2db6752be5a503e4bf。基于此版本可达资源增量发布，原资源 URL 字节保持一致，新解析器和受影响模块使用新文件名。runtime.patch 记录主模块变化；baseline-sha256.json 记录基线。Worker、D1、KV、密钥、邮件数据不变。
 
 验证：源码及实际候选 processItem 均使用发布包真实 WASM，覆盖纯文本、HTML、双格式、HTML+文本附件、文本+HTML附件五类；核对格式、附件数量与既有 HTML 过滤。两套显示 getter 覆盖两种初始偏好、双格式切换、切换为单一格式后的自动显示。核对桌面/移动切换按钮条件、旧资源字节和新增模块语法。
 
