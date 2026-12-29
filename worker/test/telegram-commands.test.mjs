@@ -32,7 +32,7 @@ function fixture(t) {
     const KV = {get:key=>key==='settings'?{}:[...state.list],put:(k,v)=>{state.writes++;state.list=JSON.parse(v)}};
     const env = {DB:db,KV,ENABLE_USER_DELETE_EMAIL:true};
     const deps = {Telegraf,Markup,callbackQuery,CONSTANTS:{TG_KV_PREFIX:'tg',TG_KV_SETTINGS_KEY:'settings'},
-        getJsonObjectValue:()=>info,getDomains:()=>[],getStringValue:()=>'',getBooleanValue:Boolean,
+        getJsonObjectValue:()=>info,getDomains:()=>['example.invalid','two.example.invalid'],getStringValue:()=>'',getBooleanValue:Boolean,
         Jwt:{verify:async token=>{if(token==='unknown')throw Error();return {address:addr,address_id:token==='old'?1:2}}},
         mailSecurityAddressIdentity:async (_,p)=>{if(state.outage && p.address_id===2)throw Error('offline');
             return !!sql.prepare('SELECT id FROM address WHERE name=? AND id=?').get(p.address,p.address_id)},
@@ -61,7 +61,7 @@ test('outage aborts cleanup, unverifiable credentials survive, both names work',
 });
 test('help, default address skips stale entry, compact and legacy pagination',async t=>{
     const x=fixture(t);
-    for(const cmd of ['/help','/start']){await x.cmd(cmd);assert.match(x.events.at(-1).text,/\/clean:/)}
+    for(const cmd of ['/help','/start']){await x.cmd(cmd);assert.match(x.events.at(-1).text,/\/clean　/)}
     for(const cmd of ['/mail','/mails '+addr]){
         await x.cmd(cmd);const last=x.events.at(-1);assert.equal(last.text,'second');
         assert.equal(last.reply_markup.inline_keyboard[0][0].callback_data,'m:2:1');
@@ -99,4 +99,34 @@ test('address never writes, membership change aborts cleanup, no inbox without a
     x.env.KV.get=get;x.list=[];
     await x.cmd('/mail');assert.match(x.events.at(-1).text,/bind/);
     await x.cmd('/delete '+addr);assert.equal(x.events.at(-1).reply_markup,undefined);
+});
+test('short help, same menu order, dynamic domains and read-only shortcuts',async t=>{
+    const x=fixture(t);
+    await x.cmd('/start');await x.cmd('/help');
+    const msg=x.events[0];
+    assert.equal(msg.text,x.events[1].text);
+    assert.equal(msg.parse_mode,'HTML');
+    assert.ok(msg.text.includes('example.invalid · two.example.invalid'));
+    assert.ok(msg.text.includes('<code>/new hello@example.invalid</code>'));
+    assert.doesNotMatch(msg.text,/cleaninvalidadress|\/mails|mini app|\["/);
+    assert.deepEqual(msg.text.match(/^\/\w+/gm),['/new','/address','/mail','/bind','/unbind','/clean','/help','/delete']);
+    const [mail,addresses]=msg.reply_markup.inline_keyboard[0];
+    await x.click(mail.callback_data);assert.equal(x.events.at(-1).text,'second');
+    await x.click(addresses.callback_data);assert.ok(x.events.at(-1).text.includes(addr));
+    assert.equal(x.writes,0);assert.equal(x.batches,0);
+    assert.ok(!x.events.some(e=>e.method==='editMessageText'));
+});
+test('shortcuts reject foreign users and re-read current bindings',async t=>{
+    const x=fixture(t);await x.cmd('/help');
+    for(const action of ['quick:address','quick:mail']){
+        await x.click(action,0,{...person,id:99});
+        assert.equal(x.events.at(-1).method,'answerCallbackQuery');
+    }
+    x.list=[];
+    for(const action of ['quick:address','quick:mail']){
+        await x.click(action);assert.match(x.events.at(-1).text,/bind/);
+    }
+    x.list=['good'];x.outage=true;
+    await x.click('quick:mail');assert.match(x.events.at(-1).text,/稍后/);
+    assert.equal(x.writes,0);
 });

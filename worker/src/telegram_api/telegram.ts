@@ -14,42 +14,15 @@ import { UserFromGetMe } from "telegraf/types";
 
 
 const COMMANDS = [
-    { command: "help", description: "查看帮助" },
-    { command: "mail", description: "查看邮件，可指定邮箱地址" },
-    { command: "clean", description: "仅清理失效绑定，保留邮箱与邮件" },
-    {
-        command: "start",
-        description: "开始使用"
-    },
-    {
-        command: "new",
-        description: "新建邮箱地址, 如果要自定义邮箱地址, 请输入 /new <name>@<domain>, name [a-z0-9] 有效"
-    },
-    {
-        command: "address",
-        description: "查看邮箱地址列表"
-    },
-    {
-        command: "bind",
-        description: "绑定邮箱地址, 请输入 /bind <邮箱地址凭证>"
-    },
-    {
-        command: "unbind",
-        description: "解绑邮箱地址, 请输入 /unbind <邮箱地址>"
-    },
-    {
-        command: "delete",
-        description: "二次确认后永久删除邮箱及邮件, 请输入 /delete <邮箱地址>"
-    },
-    {
-        command: "mails",
-        description: "查看邮件, 请输入 /mails <邮箱地址>, 不输入地址默认查看第一个有效地址"
-    },
-    {
-        command: "cleaninvalidadress",
-        description: "兼容旧命令，推荐 /clean"
-    },
-]
+    { command: 'new', description: '创建邮箱' },
+    { command: 'address', description: '查看邮箱列表' },
+    { command: 'mail', description: '查看邮件' },
+    { command: 'bind', description: '绑定已有邮箱' },
+    { command: 'unbind', description: '解除绑定，保留邮箱' },
+    { command: 'clean', description: '仅清理失效绑定' },
+    { command: 'help', description: '查看使用帮助' },
+    { command: 'delete', description: '永久删除邮箱及邮件，需二次确认' },
+];
 
 export function newTelegramBot(c: Context<HonoCustomType>, token: string): Telegraf {
     const bot = new Telegraf(token);
@@ -83,16 +56,30 @@ export function newTelegramBot(c: Context<HonoCustomType>, token: string): Teleg
         }
     })
 
-    bot.command(["start","help"], async (ctx: TgContext) => {
-        const prefix = getStringValue(c.env.PREFIX)
+    bot.command(['start', 'help'], async ctx => {
         const domains = getDomains(c);
-        return await ctx.reply(
-            "欢迎使用本机器人, 您可以打开 mini app \n\n"
-            + (prefix ? `当前已启用前缀: ${prefix}\n` : '')
-            + `当前可用域名: ${JSON.stringify(domains)}\n`
-            + "请使用以下命令:\n"
-            + COMMANDS.map(c => `/${c.command}: ${c.description}`).join("\n")
-        );
+        const prefix = getStringValue(c.env.PREFIX);
+        const escape = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const example = domains.length ? 'hello@' + escape(domains[0]) : '';
+        const line = ({command, description}: typeof COMMANDS[number]) => '/' + command + '　' + description;
+        const text = [
+            '📬 <b>临时邮箱助手</b>',
+            ...(domains.length ? ['支持域名：' + domains.map(escape).join(' · ')] : []),
+            ...(prefix ? ['邮箱前缀：' + escape(prefix)] : []),
+            '', '📨 <b>邮箱管理</b>', ...COMMANDS.slice(0,5).map(line),
+            '', '🛠 <b>辅助功能</b>', ...COMMANDS.slice(5,7).map(line),
+            '', '⚠️ <b>危险操作</b>', line(COMMANDS[7]),
+            ...(example ? ['', '💡 <b>使用示例</b>', '<code>/new ' + example + '</code>',
+                '<code>/mail ' + escape(prefix || '') + example + '</code>'] : [])
+        ].join('\n');
+        return ctx.reply(text, {
+            parse_mode: 'HTML',
+            link_preview_options: { is_disabled: true },
+            ...Markup.inlineKeyboard([[
+                Markup.button.callback('📨 查看邮件', 'quick:mail'),
+                Markup.button.callback('📋 邮箱列表', 'quick:address')
+            ]])
+        });
     });
 
     bot.command("new", async (ctx: TgContext) => {
@@ -187,8 +174,8 @@ export function newTelegramBot(c: Context<HonoCustomType>, token: string): Teleg
         }
         return { key, list, keep, active, uncertain };
     };
-    bot.command(['address', 'clean', 'cleaninvalidadress'], async ctx => {
-        const clean = ctx.command !== 'address';
+    const showAddresses = async (ctx: TgContext, clean: boolean) => {
+        if (!ctx.from) return;
         try {
             const { key, list, keep, active, uncertain } = await inspect(String(ctx.from.id));
             const stale = list.length - keep.length;
@@ -205,7 +192,8 @@ export function newTelegramBot(c: Context<HonoCustomType>, token: string): Teleg
         } catch {
             return ctx.reply('暂时无法完成绑定检查，请稍后用 /address 核对。');
         }
-    });
+    };
+    bot.command(['address', 'clean', 'cleaninvalidadress'], ctx => showAddresses(ctx, ctx.command !== 'address'));
 
     const warn = (address: string) => `确认删除邮箱？\n${address}\n邮箱及邮件将永久删除。请在 2 分钟内确认。仅取消推送请用 /unbind。`;
     bot.command('delete', async ctx => {
@@ -254,6 +242,15 @@ export function newTelegramBot(c: Context<HonoCustomType>, token: string): Teleg
         if (!message || !('from' in message) || ctx.from.id !== message.chat.id || message.from?.id !== ctx.botInfo.id)
             return ctx.answerCbQuery('请在原私聊中操作。');
         try {
+            if (data === 'quick:mail' || data === 'quick:address') {
+                await ctx.answerCbQuery().catch(() => false);
+                try {
+                    if (data === 'quick:address') return await showAddresses(ctx, false);
+                    return await queryMail(ctx, '', 0, false);
+                } catch {
+                    return ctx.reply('暂时无法读取，请稍后重试。');
+                }
+            }
             const confirmed = /^del:([1-9]\d*)$/.exec(data);
             if (confirmed || data === 'cancel') {
                 if (!('text' in message) || !message.text || message.text !== warn(message.text.split('\n')[1]))
