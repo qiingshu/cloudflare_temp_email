@@ -4,14 +4,19 @@ import { Telegraf, Context as TgContext, Markup } from "telegraf";
 import { callbackQuery } from "telegraf/filters";
 
 import { CONSTANTS } from "../constants";
-import { getDomains, getJsonObjectValue, getStringValue } from '../utils';
+import { Jwt } from "hono/utils/jwt";
+import { mailSecurityAddressIdentity } from "../mail-security";
+import { getBooleanValue, getDomains, getJsonObjectValue, getStringValue } from '../utils';
 import { TelegramSettings } from "./settings";
-import { bindTelegramAddress, deleteTelegramAddress, jwtListToAddressData, tgUserNewAddress, unbindTelegramAddress, unbindTelegramByAddress, telegramOwnsCurrentAddress } from "./common";
+import { bindTelegramAddress, pruneDeletedTelegramCredential, tgUserNewAddress, unbindTelegramAddress, telegramOwnsCurrentAddress } from "./common";
 import { commonParseMail } from "../common";
 import { UserFromGetMe } from "telegraf/types";
 
 
 const COMMANDS = [
+    { command: "help", description: "查看帮助" },
+    { command: "mail", description: "查看邮件，可指定邮箱地址" },
+    { command: "clean", description: "仅清理失效绑定，保留邮箱与邮件" },
     {
         command: "start",
         description: "开始使用"
@@ -34,15 +39,15 @@ const COMMANDS = [
     },
     {
         command: "delete",
-        description: "删除邮箱地址, 请输入 /delete <邮箱地址>"
+        description: "二次确认后永久删除邮箱及邮件, 请输入 /delete <邮箱地址>"
     },
     {
         command: "mails",
-        description: "查看邮件, 请输入 /mails <邮箱地址>, 不输入地址默认查看第一个地址"
+        description: "查看邮件, 请输入 /mails <邮箱地址>, 不输入地址默认查看第一个有效地址"
     },
     {
         command: "cleaninvalidadress",
-        description: "清理无效地址, 请输入 /cleaninvalidadress"
+        description: "兼容旧命令，推荐 /clean"
     },
 ]
 
@@ -73,12 +78,12 @@ export function newTelegramBot(c: Context<HonoCustomType>, token: string): Teleg
         try {
             await next();
         } catch (error) {
-            console.error(`Error: ${error}`);
-            return await ctx.reply(`Error: ${error}`);
+            console.error("Telegram command failed");
+            return await ctx.reply("暂时无法完成操作，请稍后重试。");
         }
     })
 
-    bot.command("start", async (ctx: TgContext) => {
+    bot.command(["start","help"], async (ctx: TgContext) => {
         const prefix = getStringValue(c.env.PREFIX)
         const domains = getDomains(c);
         return await ctx.reply(
@@ -152,143 +157,144 @@ export function newTelegramBot(c: Context<HonoCustomType>, token: string): Teleg
         }
     })
 
-    bot.command("delete", async (ctx: TgContext) => {
-        const userId = ctx?.message?.from?.id;
-        if (!userId) {
-            return await ctx.reply("无法获取用户信息");
-        }
-        try {
-            // @ts-ignore
-            const address = ctx?.message?.text.slice("/unbind".length).trim();
-            if (!address) {
-                return await ctx.reply("请输入地址");
+    // Only a verified, definitively absent identity is safe to prune.
+    // An interrupted primary lookup must abort the entire cleanup before KV.put.
+    const inspect = async (uid: string) => {
+        const key = `${CONSTANTS.TG_KV_PREFIX}:${uid}`;
+        const list = await c.env.KV.get<string[]>(key, 'json') || [];
+        const active = new Map<string, string>();
+        const keep: string[] = [];
+        let uncertain = 0;
+        for (const token of list) {
+            let payload;
+            try {
+                payload = await Jwt.verify(token, c.env.JWT_SECRET, 'HS256');
+            } catch {
+                keep.push(token);
+                uncertain++;
+                continue;
             }
-            await deleteTelegramAddress(c, userId.toString(), address);
-            return await ctx.reply(`删除成功: ${address}`);
-        } catch (e) {
-            return await ctx.reply(`删除失败: ${(e as Error).message}`);
+            const id = String(payload.address_id ?? '');
+            if (typeof payload.address !== 'string' || !payload.address || !/^[1-9]\d*$/.test(id)) {
+                keep.push(token);
+                uncertain++;
+                continue;
+            }
+            if (await mailSecurityAddressIdentity(c.env, payload)) {
+                keep.push(token);
+                active.set(payload.address, id);
+            }
         }
-    });
-
-    bot.command("address", async (ctx) => {
-        const userId = ctx?.message?.from?.id;
-        if (!userId) {
-            return await ctx.reply("无法获取用户信息");
-        }
+        return { key, list, keep, active, uncertain };
+    };
+    bot.command(['address', 'clean', 'cleaninvalidadress'], async ctx => {
+        const clean = ctx.command !== 'address';
         try {
-            const jwtList = await c.env.KV.get<string[]>(`${CONSTANTS.TG_KV_PREFIX}:${userId}`, 'json') || [];
-            const { addressList } = await jwtListToAddressData(c, jwtList);
-            return await ctx.reply(`地址列表:\n\n`
-                + addressList.map(a => `地址: ${a}`).join("\n")
-            );
-        } catch (e) {
-            return await ctx.reply(`获取地址列表失败: ${(e as Error).message}`);
+            const { key, list, keep, active, uncertain } = await inspect(String(ctx.from.id));
+            const stale = list.length - keep.length;
+            if (clean && stale) {
+                const latest = await c.env.KV.get<string[]>(key, 'json');
+                if (JSON.stringify(latest) !== JSON.stringify(list)) return ctx.reply('绑定已变化，请重新执行 /clean。');
+                await c.env.KV.put(key, JSON.stringify(keep));
+            }
+            const lines = [...active.keys()];
+            if (clean) lines.unshift(`已清理 ${stale} 项失效绑定，未删除邮箱。`);
+            else if (stale) lines.push(`失效绑定 ${stale} 项，可用 /clean 清理。`);
+            if (uncertain) lines.push(`${uncertain} 项暂时无法验证，已保留。`);
+            return ctx.reply(lines.join('\n') || '还没有绑定邮箱。可用 /new 创建或 /bind 绑定。');
+        } catch {
+            return ctx.reply('暂时无法完成绑定检查，请稍后用 /address 核对。');
         }
     });
 
-    bot.command("cleaninvalidadress", async (ctx: TgContext) => {
-        const userId = ctx?.message?.from?.id;
-        if (!userId) {
-            return await ctx.reply("无法获取用户信息");
-        }
-        try {
-            const jwtList = await c.env.KV.get<string[]>(`${CONSTANTS.TG_KV_PREFIX}:${userId}`, 'json') || [];
-            const { invalidJwtList } = await jwtListToAddressData(c, jwtList);
-            const newJwtList = jwtList.filter(jwt => !invalidJwtList.includes(jwt));
-            await c.env.KV.put(`${CONSTANTS.TG_KV_PREFIX}:${userId}`, JSON.stringify(newJwtList));
-            const { addressList } = await jwtListToAddressData(c, newJwtList);
-            return await ctx.reply(`清理无效地址成功:\n\n`
-                + `当前地址列表:\n\n`
-                + addressList.map(a => `地址: ${a}`).join("\n")
-            );
-        } catch (e) {
-            return await ctx.reply(`清理无效地址失败: ${(e as Error).message}`);
-        }
+    const warn = (address: string) => `确认删除邮箱？\n${address}\n邮箱及邮件将永久删除。请在 2 分钟内确认。仅取消推送请用 /unbind。`;
+    bot.command('delete', async ctx => {
+        if (!getBooleanValue(c.env.ENABLE_USER_DELETE_EMAIL)) return ctx.reply('邮箱删除已关闭。');
+        const address = ctx.payload.trim().toLowerCase();
+        if (!address) return ctx.reply('请使用 /delete 邮箱地址');
+        const id = (await inspect(String(ctx.from.id))).active.get(address);
+        if (!id) return ctx.reply('未找到有效绑定，请用 /address 核对。');
+        return ctx.reply(warn(address), Markup.inlineKeyboard([
+            Markup.button.callback('取消', 'cancel'),
+            Markup.button.callback('确认删除', 'del:' + id)
+        ]));
     });
 
-    const queryMail = async (ctx: TgContext, queryAddress: string, mailIndex: number, edit: boolean) => {
-        const userId = ctx?.message?.from?.id || ctx.callbackQuery?.message?.chat?.id;
-        if (!userId) {
-            return await ctx.reply("无法获取用户信息");
+    const queryMail = async (ctx: TgContext, address: string, page: number, edit: boolean, pinnedId?: string) => {
+        const { active } = await inspect(String(ctx.from!.id));
+        if (pinnedId) {
+            address = [...active].find(([, id]) => id === pinnedId)?.[0] || '';
+            if (!address) return ctx.answerCbQuery('绑定已失效，请重新使用 /mail。');
         }
-        const jwtList = await c.env.KV.get<string[]>(`${CONSTANTS.TG_KV_PREFIX}:${userId}`, 'json') || [];
-        const { addressList, addressIdMap } = await jwtListToAddressData(c, jwtList);
-        if (queryAddress) queryAddress = queryAddress.toLowerCase();
-        if (!queryAddress && addressList.length > 0) {
-            queryAddress = addressList[0];
-        }
-        if (!Object.prototype.hasOwnProperty.call(addressIdMap, queryAddress)) {
-            return await ctx.reply(`未绑定此地址 ${queryAddress}`);
-        }
-        const address_id = addressIdMap[queryAddress];
-        const db_address_id = await c.env.DB.prepare(
-            `SELECT id FROM address where id = ? `
-        ).bind(address_id).first("id");
-        if (!db_address_id) {
-            return await ctx.reply("无效地址");
-        }
-        const { raw, id: mailId, created_at } = await c.env.DB.prepare(
-            `SELECT * FROM raw_mails where address = ? `
-            + ` order by id desc limit 1 offset ?`
-        ).bind(
-            queryAddress, mailIndex
-        ).first<{ raw: string, id: string, created_at: string }>() || {};
-        const { mail } = raw ? await parseMail({ rawEmail: raw }, queryAddress, created_at) : { mail: "已经没有邮件了" };
-        const settings = await c.env.KV.get<TelegramSettings>(CONSTANTS.TG_KV_SETTINGS_KEY, "json");
-        const miniAppButtons = []
-        if (settings?.miniAppUrl && settings?.miniAppUrl?.length > 0 && mailId) {
+        if (!address && !edit) address = [...active.keys()][0] || '';
+        const id = active.get(address);
+        if (!id) return ctx.reply('未找到有效绑定，请用 /address 核对，或用 /bind 绑定邮箱。');
+        const row = await c.env.DB.withSession('first-primary').prepare(
+            'SELECT raw, id, created_at FROM raw_mails WHERE address = ? AND EXISTS (SELECT 1 FROM address WHERE id = ? AND name = ?) ORDER BY id DESC LIMIT 1 OFFSET ?'
+        ).bind(address, id, address, page).first<{raw:string,id:number,created_at:string}>();
+        const text = row?.raw ? (await parseMail({ rawEmail: row.raw }, address, row.created_at)).mail : '已经没有邮件了';
+        const buttons = [];
+        if (page > 0) buttons.push(Markup.button.callback('上一条', `m:${id}:${page-1}`));
+        const settings = await c.env.KV.get<TelegramSettings>(CONSTANTS.TG_KV_SETTINGS_KEY, 'json');
+        if (settings?.miniAppUrl && row?.id) {
             const url = new URL(settings.miniAppUrl);
-            url.pathname = "/telegram_mail"
-            url.searchParams.set("mail_id", mailId);
-            miniAppButtons.push(Markup.button.webApp("查看邮件", url.toString()));
+            url.pathname = '/telegram_mail';
+            url.searchParams.set('mail_id', String(row.id));
+            buttons.push(Markup.button.webApp('查看邮件', url.toString()));
         }
-        if (edit) {
-            return await ctx.editMessageText(mail || "无邮件",
-                {
-                    ...Markup.inlineKeyboard([
-                        Markup.button.callback("上一条", `mail_${queryAddress}_${mailIndex - 1}`, mailIndex <= 0),
-                        ...miniAppButtons,
-                        Markup.button.callback("下一条", `mail_${queryAddress}_${mailIndex + 1}`, !raw),
-                    ])
-                },
-            );
-        }
-        return await ctx.reply(mail || "无邮件",
-            {
-                ...Markup.inlineKeyboard([
-                    Markup.button.callback("上一条", `mail_${queryAddress}_${mailIndex - 1}`, mailIndex <= 0),
-                    ...miniAppButtons,
-                    Markup.button.callback("下一条", `mail_${queryAddress}_${mailIndex + 1}`, !raw),
-                ])
-            },
-        );
-    }
-
-    bot.command("mails", async ctx => {
+        if (row?.raw) buttons.push(Markup.button.callback('下一条', `m:${id}:${page+1}`));
+        const keyboard = Markup.inlineKeyboard(buttons);
+        if (!edit) return ctx.reply(text || '无邮件', keyboard);
+        await ctx.editMessageText(text || '无邮件', keyboard);
+        return ctx.answerCbQuery();
+    };
+    bot.command(['mail', 'mails'], ctx => queryMail(ctx, ctx.payload.trim().toLowerCase(), 0, false));
+    bot.on(callbackQuery('data'), async ctx => {
+        const { data, message } = ctx.callbackQuery;
+        if (!message || !('from' in message) || ctx.from.id !== message.chat.id || message.from?.id !== ctx.botInfo.id)
+            return ctx.answerCbQuery('请在原私聊中操作。');
         try {
-            const queryAddress = ctx?.message?.text.slice("/mails".length).trim();
-            return await queryMail(ctx, queryAddress, 0, false);
-        } catch (e) {
-            return await ctx.reply(`获取邮件失败: ${(e as Error).message}`);
-        }
-    });
-
-    bot.on(callbackQuery("data"), async ctx => {
-        // Use ctx.callbackQuery.data
-        try {
-            const data = ctx.callbackQuery.data;
-            if (data && data.startsWith("mail_") && data.split("_").length === 3) {
-                const [_, queryAddress, mailIndex] = data.split("_");
-                await queryMail(ctx, queryAddress, parseInt(mailIndex), true);
+            const confirmed = /^del:([1-9]\d*)$/.exec(data);
+            if (confirmed || data === 'cancel') {
+                if (!('text' in message) || !message.text || message.text !== warn(message.text.split('\n')[1]))
+                    return ctx.answerCbQuery('该操作已结束。');
+                const address = message.text.split('\n')[1];
+                const age = Math.floor(Date.now()/1000) - message.date;
+                // Require Telegram's acknowledgement. Cancel and confirm consume the same prompt.
+                ctx.telegram.webhookReply = false;
+                if (!await ctx.deleteMessage(message.message_id)) return ctx.answerCbQuery('该操作已结束。');
+                let result = '已取消，邮箱未删除。';
+                if (confirmed && (age < 0 || age >= 120)) result = '确认已过期，请重新使用 /delete。';
+                else if (confirmed) {
+                    const id = confirmed[1];
+                    const { active } = await inspect(String(ctx.from.id));
+                    if (!getBooleanValue(c.env.ENABLE_USER_DELETE_EMAIL) || active.get(address) !== id)
+                        return ctx.answerCbQuery('绑定已变更或删除已关闭，请重新检查。');
+                    const db = c.env.DB.withSession('first-primary');
+                    const guard = 'SELECT name FROM address WHERE id = ? AND name = ?';
+                    const ops = ['raw_mails','address_sender'].map(table =>
+                        db.prepare(`DELETE FROM ${table} WHERE address IN (${guard})`).bind(id,address));
+                    ops.push(db.prepare(`DELETE FROM users_address WHERE address_id = ? AND EXISTS (${guard})`).bind(id,id,address));
+                    ops.push(db.prepare('DELETE FROM address WHERE id = ? AND name = ?').bind(id,address));
+                    const rows = await db.batch(ops);
+                    if (rows.length !== 4 || !rows.every(r => r.success) || rows[3].meta.changes !== 1)
+                        return ctx.reply('未确认删除结果，请用 /address 核对。');
+                    result = `已删除邮箱及邮件：${address}`;
+                    try { await pruneDeletedTelegramCredential(c, address, id); }
+                    catch { result += '\n绑定清理未完成，请稍后使用 /clean。'; }
+                }
+                await ctx.reply(result);
+                return ctx.answerCbQuery();
             }
+            const match = /^m:([1-9]\d*):(\d{1,9})$/.exec(data);
+            if (match) return await queryMail(ctx, '', Number(match[2]), true, match[1]);
+            const legacy = /^mail_(.+)_(\d{1,9})$/.exec(data);
+            if (legacy) return await queryMail(ctx, legacy[1].toLowerCase(), Number(legacy[2]), true);
+            return ctx.answerCbQuery('按钮已失效，请重新使用 /mail。');
+        } catch {
+            return ctx.answerCbQuery('操作未确认，请用 /address 核对或稍后重试。').catch(() => false);
         }
-        catch (e) {
-            console.log(`获取邮件失败: ${(e as Error).message}`, e);
-            return await ctx.answerCbQuery(`获取邮件失败: ${(e as Error).message}`);
-        }
-        await ctx.answerCbQuery();
     });
-
     return bot;
 }
 
@@ -376,3 +382,4 @@ export async function sendMailToTelegram(
     if (!await telegramOwnsCurrentAddress(c, userId, address)) return;
     await sendNotification(userId);
 }
+
